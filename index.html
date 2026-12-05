@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#007A3D">
+<meta name="robots" content="noindex, nofollow">
+<title>Nova Demanda</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Identidade: verde #007A3D dominante, amarelo #FDC82F de destaque, fundo claro neutro */
+:root{--verde:#007A3D;--verde-esc:#005C2E;--amarelo:#FDC82F;--fundo:#F3F6F4;--tinta:#1C2B22;--cinza:#55655B;--borda:#C3CEC7;--erro:#B3261E}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.45 Roboto,"Segoe UI",Arial,sans-serif;background:var(--fundo);color:var(--tinta);min-height:100vh}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+header{background:var(--verde);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;border-bottom:4px solid var(--amarelo);display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:19px}
+header button{background:none;border:0;color:#fff;font-size:22px;min-width:44px;min-height:44px;cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:16px 18px 40px}
+#mic{display:block;margin:14px auto 6px;width:168px;height:168px;border-radius:50%;border:0;background:var(--verde);box-shadow:0 8px 22px rgba(0,122,61,.35);cursor:pointer;position:relative}
+#mic svg{width:76px;height:76px;fill:#fff}
+#mic.on{background:#C5221F;animation:pulso 1.2s infinite}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(197,34,31,.55)}100%{box-shadow:0 0 0 30px rgba(197,34,31,0)}}
+#dica{text-align:center;color:var(--cinza);min-height:24px;font-size:15px}
+textarea{width:100%;height:120px;margin-top:12px;padding:12px;font-size:17px;line-height:1.4;font-family:inherit;border:1px solid var(--borda);border-radius:12px;background:#fff;color:var(--tinta)}
+textarea:focus{outline:2px solid var(--verde);border-color:var(--verde)}
+.lbl{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--cinza)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{flex:1;min-width:21%;min-height:44px;padding:10px 6px;border:1px solid var(--borda);border-radius:22px;background:#fff;font-size:14px;color:var(--tinta);cursor:pointer}
+.chip.sel{background:#D9EFE2;border-color:var(--verde);font-weight:700}
+#urg.sel{background:#FDE7E4;border-color:var(--erro);color:var(--erro)}
+#enviar{width:100%;margin-top:16px;min-height:56px;border:0;border-radius:12px;background:var(--verde);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+#enviar:disabled{opacity:.5}
+#contagem{display:none;margin-top:10px;padding:12px;border-radius:12px;background:#FFF6D6;border:1px solid var(--amarelo);text-align:center;font-weight:700}
+#contagem button{margin-left:10px;min-height:36px;padding:0 14px;border:1px solid var(--cinza);border-radius:18px;background:#fff;font-weight:700;cursor:pointer}
+#msg{margin-top:14px;text-align:center;font-size:16px;font-weight:700;min-height:24px}
+.ajuda{margin-top:20px;font-size:13px;color:var(--cinza)}
+#config{display:none;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px;margin-top:8px}
+#config input{width:100%;min-height:44px;padding:8px 10px;font-size:16px;border:1px solid var(--borda);border-radius:8px;margin:8px 0}
+#config button{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--verde);color:#fff;font-weight:700;cursor:pointer}
+label.auto{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;color:var(--cinza)}
+label.auto input{width:20px;height:20px}
+</style>
+</head>
+<body>
+<header><h1>Nova demanda</h1><button id="btnCfg" aria-label="Configurações">⚙</button></header>
+<main>
+  <section id="config">
+    <b>Configurar este aparelho</b>
+    <div style="font-size:14px;color:var(--cinza)">Cole a chave da página de demandas. Ela fica guardada só neste celular.</div>
+    <input id="chave" autocomplete="off" placeholder="Chave">
+    <button id="salvarChave">Salvar e testar</button>
+    <div id="cfgMsg" style="margin-top:8px;font-weight:700"></div>
+  </section>
+
+  <section id="app">
+    <button id="mic" aria-label="Falar a demanda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+    </button>
+    <div id="dica">Toque no microfone e fale</div>
+    <textarea id="txt" placeholder="O que você falar aparece aqui (dá para corrigir)"></textarea>
+    <div id="contagem">Enviando em <span id="seg">3</span>s…<button id="cancelar">Editar</button></div>
+
+    <div class="lbl">Origem</div>
+    <div class="chips" data-grupo="o">
+      <button class="chip" data-v="Voz/Celular">Voz</button>
+      <button class="chip" data-v="Teams">Teams</button>
+      <button class="chip" data-v="E-mail">E-mail</button>
+    </div>
+    <div class="lbl">Tipo</div>
+    <div class="chips" data-grupo="t">
+      <button class="chip sel" data-v="">Auto</button>
+      <button class="chip" data-v="Compras">Compras</button>
+      <button class="chip" data-v="ZPQS">ZPQS</button>
+      <button class="chip" data-v="Tarefa">Tarefa</button>
+    </div>
+    <div class="chips" style="margin-top:8px"><button class="chip" id="urg">Urgente</button></div>
+
+    <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho 3 s depois de terminar de falar</label>
+    <button id="enviar">Enviar para a fila</button>
+    <div id="msg" role="status"></div>
+    <div class="ajuda">Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · começar com “tarefa” classifica como Tarefa · “urgente” marca prioridade Alta.</div>
+  </section>
+</main>
+
+<script>
+{
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbxVqFW_KbGP-GcZpFyvHAduiTucXx7oAggt3bKS3RE7sGlR75rY46w8g_9xo6lVQXuL_w/exec';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+const estado = { o: '', t: '' };
+let rec = null, timer = null, falou = false;
+
+// Chave: chega uma vez pelo link (#chave=...) e fica guardada no aparelho
+const h = location.hash.match(/chave=([\w-]+)/);
+if (h) { store.set('nd_token', h[1]); history.replaceState(null, '', location.pathname); }
+const token = () => store.get('nd_token') || '';
+
+function msg(t, cor){ $('msg').textContent = t; $('msg').style.color = cor || 'var(--cinza)'; }
+function dica(t){ $('dica').textContent = t; }
+
+// Chips
+document.querySelectorAll('.chips[data-grupo]').forEach(g => {
+  g.addEventListener('click', ev => {
+    const b = ev.target.closest('.chip'); if (!b) return;
+    g.querySelectorAll('.chip').forEach(c => c.classList.remove('sel'));
+    b.classList.add('sel'); estado[g.dataset.grupo] = b.dataset.v;
+  });
+});
+$('urg').addEventListener('click', () => $('urg').classList.toggle('sel'));
+(function origemPadrao(){
+  const alvo = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'Voz/Celular' : 'Teams';
+  const b = document.querySelector('.chips[data-grupo="o"] .chip[data-v="' + alvo + '"]');
+  b.classList.add('sel'); estado.o = alvo;
+})();
+
+// Envio automático (lembrado no aparelho; ligado por padrão)
+$('autoEnvio').checked = store.get('nd_auto') !== '0';
+$('autoEnvio').addEventListener('change', e => store.set('nd_auto', e.target.checked ? '1' : '0'));
+
+// JSONP para o Apps Script
+function chamar(params){
+  return new Promise((ok, falha) => {
+    const cb = 'cb' + Date.now() + Math.floor(Math.random()*1000);
+    const s = document.createElement('script');
+    const limpar = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { limpar(); falha(new Error('Sem resposta. Verifique a internet.')); }, 20000);
+    window[cb] = r => { limpar(); ok(r); };
+    s.onerror = () => { limpar(); falha(new Error('Falha de conexão.')); };
+    const q = new URLSearchParams(Object.assign({ callback: cb, token: token() }, params));
+    s.src = WEB_APP + '?' + q.toString();
+    document.body.appendChild(s);
+  });
+}
+
+// Reconhecimento de voz
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function ouvir(){
+  cancelarContagem();
+  if (!SR) { dica('Este navegador não tem reconhecimento de voz. Use o 🎤 do teclado.'); $('txt').focus(); return; }
+  if (rec) { rec.stop(); return; }
+  const base = $('txt').value ? $('txt').value + ' ' : '';
+  falou = false;
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
+  rec.onstart = () => { $('mic').classList.add('on'); dica('Ouvindo… fale agora'); msg(''); };
+  rec.onresult = ev => {
+    let s = ''; for (let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript;
+    $('txt').value = base + s; falou = true;
+  };
+  rec.onerror = ev => {
+    rec = null; $('mic').classList.remove('on');
+    if (ev.error === 'no-speech') dica('Não ouvi nada. Toque de novo.');
+    else if (ev.error === 'not-allowed') dica('Permita o microfone para esta página (ícone de cadeado na barra de endereço).');
+    else dica('Erro no microfone (' + ev.error + '). Tente de novo.');
+  };
+  rec.onend = () => {
+    rec = null; $('mic').classList.remove('on');
+    if ($('txt').value.trim()) {
+      if (falou && $('autoEnvio').checked) iniciarContagem(); else dica('Confira o texto e toque em Enviar');
+    }
+  };
+  try { rec.start(); } catch(e) { rec = null; dica('Toque no microfone para falar'); }
+}
+$('mic').addEventListener('click', ouvir);
+
+// Contagem para envio automático
+function iniciarContagem(){
+  let n = 3; $('seg').textContent = n; $('contagem').style.display = 'block'; dica('Toque em Editar para corrigir antes de enviar');
+  timer = setInterval(() => { n--; $('seg').textContent = n; if (n <= 0) { cancelarContagem(); enviar(); } }, 1000);
+}
+function cancelarContagem(){ if (timer) clearInterval(timer); timer = null; $('contagem').style.display = 'none'; }
+$('cancelar').addEventListener('click', () => { cancelarContagem(); $('txt').focus(); dica('Corrija e toque em Enviar'); });
+$('txt').addEventListener('input', cancelarContagem);
+
+// Envio
+async function enviar(){
+  cancelarContagem();
+  const texto = $('txt').value.trim();
+  if (!texto) { msg('Fale ou cole a demanda primeiro.', 'var(--erro)'); return; }
+  if (!token()) { mostrarConfig(true); return; }
+  $('enviar').disabled = true; msg('Enviando…');
+  try {
+    const r = await chamar({ texto, origem: estado.o, tipo: estado.t, prioridade: $('urg').classList.contains('sel') ? 'Alta' : '' });
+    if (r && r.ok) {
+      msg('✅ ' + r.id + ' registrada!', 'var(--verde)');
+      $('txt').value = ''; $('urg').classList.remove('sel'); dica('Toque no microfone para a próxima');
+      if (navigator.vibrate) navigator.vibrate(60);
+    } else {
+      msg((r && r.erro) || 'Não foi possível registrar.', 'var(--erro)');
+      if (r && /chave|acesso/i.test(r.erro || '')) mostrarConfig(true);
+    }
+  } catch(e) {
+    msg(e.message + ' O texto foi mantido: tente enviar de novo.', 'var(--erro)');
+  } finally {
+    $('enviar').disabled = false;
+  }
+}
+$('enviar').addEventListener('click', enviar);
+document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') enviar(); });
+
+// Configuração da chave
+function mostrarConfig(abrir){ $('config').style.display = abrir ? 'block' : 'none'; if (abrir) $('chave').value = token(); }
+$('btnCfg').addEventListener('click', () => mostrarConfig($('config').style.display !== 'block'));
+$('salvarChave').addEventListener('click', async () => {
+  const v = $('chave').value.trim(); if (!v) return;
+  store.set('nd_token', v); $('cfgMsg').textContent = 'Testando…'; $('cfgMsg').style.color = 'var(--cinza)';
+  try {
+    const r = await chamar({ acao: 'teste' });
+    $('cfgMsg').textContent = r.ok ? '✅ Chave válida. Pronto para usar!' : '❌ ' + r.erro;
+    $('cfgMsg').style.color = r.ok ? 'var(--verde)' : 'var(--erro)';
+    if (r.ok) setTimeout(() => mostrarConfig(false), 1200);
+  } catch(e) { $('cfgMsg').textContent = '❌ ' + e.message; $('cfgMsg').style.color = 'var(--erro)'; }
+});
+
+// Ao abrir: sem chave → configurar; com chave → já começa a ouvir (se o navegador permitir)
+if (!token()) { mostrarConfig(true); dica('Configure a chave para começar'); }
+else if (SR) { setTimeout(ouvir, 350); }
+}
+</script>
+</body>
+</html>
