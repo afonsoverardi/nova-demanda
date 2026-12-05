@@ -40,6 +40,16 @@ textarea:focus{outline:2px solid var(--verde);border-color:var(--verde)}
 #config{display:none;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px;margin-top:8px}
 #config input{width:100%;min-height:44px;padding:8px 10px;font-size:16px;border:1px solid var(--borda);border-radius:8px;margin:8px 0}
 #config button{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--verde);color:#fff;font-weight:700;cursor:pointer}
+#itens{display:none;margin-top:12px;background:#fff;border:1px solid var(--borda);border-left:5px solid var(--amarelo);border-radius:12px;padding:12px}
+#itens .cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#itens .cab b{font-size:15px}
+#itens .link{background:none;border:0;color:var(--verde);font-weight:700;font-size:14px;min-height:40px;cursor:pointer;padding:0 4px}
+#titulo{width:100%;min-height:42px;margin:8px 0 4px;padding:8px 10px;font-size:15px;border:1px solid var(--borda);border-radius:8px}
+.it{display:grid;grid-template-columns:62px 58px minmax(0,1fr) 36px;gap:6px;margin-top:6px}
+.it input{min-width:0;min-height:42px;padding:6px 8px;font-size:15px;border:1px solid var(--borda);border-radius:8px}
+.it input.q{text-align:right}
+.it button{border:0;background:#F1F3F1;border-radius:8px;font-size:16px;color:var(--cinza);cursor:pointer}
+.legenda{display:grid;grid-template-columns:62px 58px 1fr 36px;gap:6px;font-size:11px;color:var(--cinza);margin-top:8px}
 label.auto{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;color:var(--cinza)}
 label.auto input{width:20px;height:20px}
 </style>
@@ -61,6 +71,14 @@ label.auto input{width:20px;height:20px}
     </button>
     <div id="dica">Toque no microfone e fale</div>
     <textarea id="txt" placeholder="O que você falar aparece aqui (dá para corrigir)"></textarea>
+    <div id="itens" aria-live="polite">
+      <div class="cab"><b id="itensTit">Detectei 0 itens</b><button class="link" id="umaSo">Tudo numa demanda só</button></div>
+      <input id="titulo" placeholder="Título da demanda">
+      <div class="legenda"><span>Qtd</span><span>Unid.</span><span>Descrição</span><span></span></div>
+      <div id="lista"></div>
+      <button class="link" id="addItem">+ adicionar item</button>
+    </div>
+    <div id="separar" style="display:none;margin-top:8px;text-align:center"><button class="link" id="reSeparar">Separar em itens</button></div>
     <div id="contagem">Enviando em <span id="seg">3</span>s…<button id="cancelar">Editar</button></div>
 
     <div class="lbl">Origem</div>
@@ -78,10 +96,10 @@ label.auto input{width:20px;height:20px}
     </div>
     <div class="chips" style="margin-top:8px"><button class="chip" id="urg">Urgente</button></div>
 
-    <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho 3 s depois de terminar de falar</label>
+    <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho logo depois de terminar de falar (dá para editar antes)</label>
     <button id="enviar">Enviar para a fila</button>
     <div id="msg" role="status"></div>
-    <div class="ajuda">Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · começar com “tarefa” classifica como Tarefa · “urgente” marca prioridade Alta.</div>
+    <div class="ajuda">Vários itens: fale “10 cadeiras, 5 mesas e 1 quadro” ou cole uma lista/planilha — cada item vira uma linha com o mesmo ID.<br>Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · começar com “tarefa” classifica como Tarefa · “urgente” marca prioridade Alta.</div>
   </section>
 </main>
 
@@ -95,6 +113,167 @@ const store = {
 };
 const estado = { o: '', t: '' };
 let rec = null, timer = null, falou = false;
+
+/* ===== SEPARADOR DE ITENS (mesmo código no Apps Script e na página) ===== */
+
+var NUM_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7,
+  oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
+  dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, cem: 100 };
+var RE_QTD = '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUM_EXTENSO).join('|') + ')';
+var UNIDADES = [
+  [/^(un|und|unid|unidades?)$/i, 'un'], [/^(cx|caixas?)$/i, 'cx'], [/^(pct|pcts|pacotes?)$/i, 'pct'],
+  [/^(kg|quilos?|kilos?)$/i, 'kg'], [/^(g|gramas?)$/i, 'g'], [/^(l|lts?|litros?)$/i, 'L'],
+  [/^(ml)$/i, 'mL'], [/^(m|mts?|metros?)$/i, 'm'], [/^(m2|m²|metros?\s+quadrados?)$/i, 'm²'],
+  [/^(resmas?)$/i, 'resma'], [/^(rolos?)$/i, 'rolo'], [/^(pares?)$/i, 'par'], [/^(jogos?)$/i, 'jogo'],
+  [/^(kits?)$/i, 'kit'], [/^(gal[aã]o|gal[oõ]es)$/i, 'galão'], [/^(p[cç]|p[eç]as?)$/i, 'pç'],
+  [/^(fardos?)$/i, 'fardo'], [/^(sacos?)$/i, 'saco'], [/^(latas?)$/i, 'lata'], [/^(d[uú]zias?)$/i, 'dz'],
+];
+
+function unidadeDe_(palavra) {
+  for (var i = 0; i < UNIDADES.length; i++) if (UNIDADES[i][0].test(String(palavra || '').trim())) return UNIDADES[i][1];
+  return '';
+}
+function numero_(s) {
+  s = String(s || '').toLowerCase().trim();
+  if (NUM_EXTENSO[s] !== undefined) return NUM_EXTENSO[s];
+  var n = Number(s.replace(/\./g, '').replace(',', '.'));
+  return isNaN(n) ? '' : n;
+}
+function limparDescricao_(d) {
+  return String(d || '')
+    .replace(/[ \t]*\b(urgente|urg[eê]ncia|com urg[eê]ncia)\b[ \t]*/gi, ' ')
+    .replace(/^[\s,;:.\-–]+|[\s,;:.\-–]+$/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+// "10 cadeiras" · "10 caixas de papel A4" · "3x teclado" · "cadeira - 10 un" · "cadeira (10)" · "cadeira: 10"
+function interpretarItem_(linha) {
+  var t = limparDescricao_(linha);
+  var m = t.match(new RegExp('^' + RE_QTD + '\\s*(?:x\\s+|x(?=\\S))?\\s*(?:([^\\s\\d]+)\\s+de\\s+)?(.+)$', 'i'));
+  if (m) {
+    var un = unidadeDe_(m[2]);
+    var desc = m[2] && !un ? m[2] + ' de ' + m[3] : m[3];
+    return { descricao: limparDescricao_(desc), qtd: numero_(m[1]), unidade: un || 'un' };
+  }
+  m = t.match(new RegExp('^(.+?)\\s*(?:[-–:,]|\\()\\s*' + RE_QTD + '\\s*([^\\s\\d)]*)\\s*\\)?$', 'i'));
+  if (m && (unidadeDe_(m[3]) || !m[3])) return { descricao: limparDescricao_(m[1]), qtd: numero_(m[2]), unidade: unidadeDe_(m[3]) || 'un' };
+  m = t.match(new RegExp('^(.+?)\\s+' + RE_QTD + '\\s*([^\\s\\d]+)$', 'i'));
+  if (m && unidadeDe_(m[3])) return { descricao: limparDescricao_(m[1]), qtd: numero_(m[2]), unidade: unidadeDe_(m[3]) };
+  return { descricao: t, qtd: '', unidade: '' };
+}
+
+var RE_ABERTURA = /(bom dia|boa tarde|boa noite|ol[aá]|prezad|segue|seguem|preciso|precisamos|solicito|solicitamos|gostaria|pedido|lista|abaixo|:\s*$)/i;
+var RE_FECHO = /^(obrigad|grat[oa]|att\b|at\.|atenciosamente|abs\b|abra[cç]os?|cordialmente|sds|saudações)/i;
+var RE_NUMERACAO = /^\s*(?:[-–•*▪●·◦>]|\(?\d{1,2}[.)]|\d{1,2}\s*[-–]\s(?=\D)|[a-z][.)])\s+/i;
+
+// Texto colado com várias linhas (lista ou planilha copiada)
+function separarLinhas_(texto) {
+  var linhas = String(texto).split(/\r?\n/).map(function (l) { return l.replace(/\s+$/, ''); })
+    .filter(function (l) { return l.trim(); });
+  if (linhas.length < 2) return null;
+  var corte = linhas.length;
+  for (var i = 1; i < linhas.length; i++) if (RE_FECHO.test(linhas[i].trim())) { corte = i; break; }
+  linhas = linhas.slice(0, corte);
+  // Linhas de abertura (antes do 1º item com marcador, tabulação ou quantidade) viram o título
+  var ehItem = function (l) {
+    return /\t/.test(l) || RE_NUMERACAO.test(l) || interpretarItem_(l).qtd !== '';
+  };
+  var k = 0;
+  while (k < linhas.length && !ehItem(linhas[k])) k++;
+  var titulo = '';
+  if (k > 0 && k <= linhas.length - 2) {
+    var RE_SAUD = /^(bom dia|boa tarde|boa noite|ol[aá]|oi|prezad[oa]s?|caro|cara)\b/i;
+    titulo = linhas.splice(0, k).filter(function (l) {
+      return !(RE_SAUD.test(l.trim()) && l.trim().split(/\s+/).length <= 5);   // "Bom dia, Afonso!" sai
+    }).join(' ').replace(/[:\s]+$/, '').trim();
+  }
+  // Sem marcador, tabulação ou quantidade na maioria das linhas: é texto corrido, não lista
+  var comCara = linhas.filter(ehItem).length;
+  if (comCara < Math.max(2, Math.ceil(linhas.length / 2))) return null;
+  var itens;
+  if (linhas.some(function (l) { return /\t/.test(l); })) {
+    var cel = linhas.map(function (l) { return l.split('\t').map(function (c) { return c.trim(); }); });
+    var cab = cel[0].map(function (c) { return c.toLowerCase(); });
+    var idx = function (re) { for (var k = 0; k < cab.length; k++) if (re.test(cab[k])) return k; return -1; };
+    var iD = idx(/descri|material|produto|^item$|especifica/), iQ = idx(/^qt|quant/), iU = idx(/^un|unid|medida/);
+    if (iD >= 0 || iQ >= 0) {
+      cel.shift();
+      itens = cel.map(function (c) {
+        var d = iD >= 0 ? c[iD] : c.filter(function (x, k) { return k !== iQ && k !== iU; }).join(' ');
+        return { descricao: limparDescricao_(d), qtd: iQ >= 0 ? numero_(c[iQ]) : '', unidade: iU >= 0 ? (unidadeDe_(c[iU]) || c[iU] || '') : (iQ >= 0 ? 'un' : '') };
+      });
+    } else {
+      itens = cel.map(function (c) {
+        var q = '', u = '', d = [];
+        c.forEach(function (x) {
+          if (q === '' && /^\d+([.,]\d+)?$/.test(x)) q = numero_(x);
+          else if (!u && unidadeDe_(x)) u = unidadeDe_(x);
+          else if (x) d.push(x);
+        });
+        return { descricao: limparDescricao_(d.join(' ')), qtd: q, unidade: u || (q !== '' ? 'un' : '') };
+      });
+    }
+  } else {
+    var nums = linhas.map(function (l) { var m = l.match(/^\s*\(?(\d{1,2})\s*[.)\-–]\s/); return m ? Number(m[1]) : null; });
+    var sequencial = nums.every(function (n, k) { return n === k + 1; });
+    itens = linhas.map(function (l) {
+      var s = sequencial ? l.replace(/^\s*\(?\d{1,2}\s*[.)\-–]\s+/, '') : l.replace(RE_NUMERACAO, '');
+      return interpretarItem_(s);
+    });
+  }
+  itens = itens.filter(function (it) { return it.descricao; });
+  return itens.length >= 2 ? { titulo: titulo, itens: itens } : null;
+}
+
+// Fala: "10 cadeiras, 5 mesas e 1 quadro" · "3 monitores mais 3 teclados"
+function separarFala_(texto) {
+  var t = String(texto).replace(/\s+mais\s+(?=\S)/gi, ', ');
+  var m1 = t.match(new RegExp('(^|\\s)' + RE_QTD + '\\s+\\S', 'i'));
+  if (!m1) return null;
+  var titulo = t.slice(0, m1.index).replace(/[:,;\s]+$/, '').trim();
+  var toks = t.slice(m1.index).trim().split(/(\s+|,(?!\d)|;)/);
+  var reQ = new RegExp('^' + RE_QTD + '$', 'i');
+  var protege = /\b(de|com|x|por|at[eé]|a|nos?|nas?|do|da|sala|andar|pr[eé]dio|bloco|item|n[ºo°]?|n[uú]mero)\s*[,;]?\s*$/i;
+  var partes = [], atual = '';
+  for (var i = 0; i < toks.length; i++) {
+    var tk = toks[i];
+    var prox = toks[i + 2] || '';
+    if (reQ.test(tk) && atual.trim() && !protege.test(atual) && /[a-zà-ú]/i.test(prox)) {
+      partes.push(atual); atual = '';
+    }
+    atual += tk;
+  }
+  partes.push(atual);
+  var itens = partes.map(function (p) { return p.replace(/^[\s,;]+|[\s,;.]+$/g, '').replace(/\s+e$/i, '').trim(); })
+    .filter(Boolean).map(interpretarItem_);
+  if (itens.length < 2 || itens.some(function (it) { return it.qtd === ''; })) return null;
+  return { titulo: titulo, itens: itens };
+}
+
+// Decide: várias linhas → lista/planilha; uma linha → fala
+function separarItens(texto) {
+  texto = String(texto || '').trim();
+  if (!texto) return null;
+  return /\n/.test(texto) ? separarLinhas_(texto) : separarFala_(texto);
+}
+
+// Reconhece: "solicitante Afonso", "solicitante: Ana Paula", "solicitante é o João",
+// "solicitado por Afonso", "solicitada pela Ana", "a pedido do João". Mantém as quebras de linha.
+function extrairSolicitante(texto) {
+  var PARA = '(?:e|para|pra|que|com|urgente|prioridade|tipo|precisa|quer|pediu|pedindo|no|na|em)';
+  var GATILHO = '(?:solicitantes?|solicitad[oa]s?[ \\t]+(?:por|pel[oa])|a[ \\t]+pedido[ \\t]+(?:d[oa]|pel[oa]))';
+  var re = new RegExp('[,;.]?[ \\t]*\\b' + GATILHO + '\\b[ \\t]*[:\\-–]?[ \\t]*(?:(?:é|e)[ \\t]+)?(?:(?:o|a)[ \\t]+)?' +
+    '([^\\s,;.!?:]+(?:[ \\t]+(?!' + PARA + '\\b)[^\\s,;.!?:]+){0,2})', 'i');
+  var m = String(texto).match(re);
+  if (!m) return { nome: '', texto: texto };
+  var nome = m[1].split(/\s+/).map(function (p) {
+    return /^(de|da|do|dos|das)$/i.test(p) ? p.toLowerCase() : p.charAt(0).toUpperCase() + p.slice(1);
+  }).join(' ');
+  var resto = (texto.slice(0, m.index) + ' ' + texto.slice(m.index + m[0].length))
+    .replace(/[ \t]+([,;.!?])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n').replace(/^[\s,;.:\-–]+|[\s,;:\-–]+$/g, '').trim();
+  return { nome: nome, texto: resto || texto };
+}
+/* ===== fim do separador ===== */
 
 // Chave: chega uma vez pelo link (#chave=...) e fica guardada no aparelho
 const h = location.hash.match(/chave=([\w-]+)/);
@@ -122,6 +301,42 @@ $('urg').addEventListener('click', () => $('urg').classList.toggle('sel'));
 // Envio automático (lembrado no aparelho; ligado por padrão)
 $('autoEnvio').checked = store.get('nd_auto') !== '0';
 $('autoEnvio').addEventListener('change', e => store.set('nd_auto', e.target.checked ? '1' : '0'));
+
+// ===== Itens: prévia editável =====
+let itensAtivos = null, forcarUma = false, tAnalise = null;
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function linhaItem(it){
+  return '<div class="it"><input class="q" inputmode="decimal" value="' + esc(it.qtd) + '" aria-label="Quantidade">' +
+    '<input class="u" value="' + esc(it.unidade) + '" aria-label="Unidade">' +
+    '<input class="d" value="' + esc(it.descricao) + '" aria-label="Descrição">' +
+    '<button class="x" aria-label="Remover item">✕</button></div>';
+}
+function desenharItens(sep){
+  itensAtivos = sep;
+  if (!sep) { $('itens').style.display = 'none'; return; }
+  $('itens').style.display = 'block'; $('separar').style.display = 'none';
+  $('titulo').value = sep.titulo || '';
+  $('lista').innerHTML = sep.itens.map(linhaItem).join('');
+  contarItens();
+}
+function contarItens(){ const n = $('lista').children.length; $('itensTit').textContent = 'Detectei ' + n + (n === 1 ? ' item' : ' itens'); }
+function lerItensTela(){
+  return Array.from($('lista').children).map(r => ({
+    qtd: r.querySelector('.q').value.trim(), unidade: r.querySelector('.u').value.trim(), descricao: r.querySelector('.d').value.trim()
+  })).filter(it => it.descricao);
+}
+function analisar(){
+  const txt = $('txt').value;
+  if (forcarUma) { $('itens').style.display = 'none'; itensAtivos = null; $('separar').style.display = separarItens(extrairSolicitante(txt).texto) ? 'block' : 'none'; return; }
+  desenharItens(separarItens(extrairSolicitante(txt).texto));
+}
+$('txt').addEventListener('input', () => { clearTimeout(tAnalise); tAnalise = setTimeout(analisar, 400); });
+$('umaSo').addEventListener('click', () => { forcarUma = true; analisar(); });
+$('reSeparar').addEventListener('click', () => { forcarUma = false; analisar(); });
+$('lista').addEventListener('click', ev => { if (ev.target.classList.contains('x')) { cancelarContagem(); ev.target.parentNode.remove(); contarItens(); } });
+$('lista').addEventListener('input', cancelarContagem);
+$('titulo').addEventListener('input', cancelarContagem);
+$('addItem').addEventListener('click', () => { cancelarContagem(); $('lista').insertAdjacentHTML('beforeend', linhaItem({ qtd: '', unidade: 'un', descricao: '' })); contarItens(); $('lista').lastElementChild.querySelector('.d').focus(); });
 
 // JSONP para o Apps Script
 function chamar(params){
@@ -161,7 +376,8 @@ function ouvir(){
   rec.onend = () => {
     rec = null; $('mic').classList.remove('on');
     if ($('txt').value.trim()) {
-      if (falou && $('autoEnvio').checked) iniciarContagem(); else dica('Confira o texto e toque em Enviar');
+      forcarUma = false; analisar();
+      if (falou && $('autoEnvio').checked) iniciarContagem(itensAtivos ? 6 : 3); else dica('Confira o texto e toque em Enviar');
     }
   };
   try { rec.start(); } catch(e) { rec = null; dica('Toque no microfone para falar'); }
@@ -169,8 +385,8 @@ function ouvir(){
 $('mic').addEventListener('click', ouvir);
 
 // Contagem para envio automático
-function iniciarContagem(){
-  let n = 3; $('seg').textContent = n; $('contagem').style.display = 'block'; dica('Toque em Editar para corrigir antes de enviar');
+function iniciarContagem(seg){
+  let n = seg || 3; $('seg').textContent = n; $('contagem').style.display = 'block'; dica('Toque em Editar para corrigir antes de enviar');
   timer = setInterval(() => { n--; $('seg').textContent = n; if (n <= 0) { cancelarContagem(); enviar(); } }, 1000);
 }
 function cancelarContagem(){ if (timer) clearInterval(timer); timer = null; $('contagem').style.display = 'none'; }
@@ -185,10 +401,17 @@ async function enviar(){
   if (!token()) { mostrarConfig(true); return; }
   $('enviar').disabled = true; msg('Enviando…');
   try {
-    const r = await chamar({ texto, origem: estado.o, tipo: estado.t, prioridade: $('urg').classList.contains('sel') ? 'Alta' : '' });
+    const params = { texto, origem: estado.o, tipo: estado.t, prioridade: $('urg').classList.contains('sel') ? 'Alta' : '' };
+    if (itensAtivos && $('itens').style.display === 'block') {
+      const lista = lerItensTela();
+      if (lista.length >= 2) { params.itens = JSON.stringify(lista); params.titulo = $('titulo').value.trim(); }
+      else if (lista.length === 1) { params.texto = ($('titulo').value.trim() + ' ' + [lista[0].qtd, lista[0].unidade, lista[0].descricao].join(' ')).trim(); }
+    }
+    const r = await chamar(params);
     if (r && r.ok) {
       msg('✅ ' + r.id + ' registrada!', 'var(--verde)');
-      $('txt').value = ''; $('urg').classList.remove('sel'); dica('Toque no microfone para a próxima');
+      $('txt').value = ''; $('urg').classList.remove('sel'); forcarUma = false; desenharItens(null); $('separar').style.display = 'none';
+      dica('Toque no microfone para a próxima');
       if (navigator.vibrate) navigator.vibrate(60);
     } else {
       msg((r && r.erro) || 'Não foi possível registrar.', 'var(--erro)');
