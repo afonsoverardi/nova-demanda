@@ -99,7 +99,7 @@ label.auto input{width:20px;height:20px}
     <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho logo depois de terminar de falar (dá para editar antes)</label>
     <button id="enviar">Enviar para a fila</button>
     <div id="msg" role="status"></div>
-    <div class="ajuda">Vários itens: fale “10 cadeiras, 5 mesas e 1 quadro” ou cole uma lista/planilha — cada item vira uma linha com o mesmo ID.<br>Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · começar com “tarefa” classifica como Tarefa · “urgente” marca prioridade Alta.</div>
+    <div class="ajuda">Vários itens: fale “10 cadeiras, 5 mesas e 1 quadro” ou cole uma lista/planilha — cada item vira uma linha com o mesmo ID.<br>Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · falar “tarefa” (no começo ou no fim) classifica como Tarefa · “urgente” marca prioridade Alta.</div>
   </section>
 </main>
 
@@ -259,7 +259,7 @@ function separarItens(texto) {
 // Reconhece: "solicitante Afonso", "solicitante: Ana Paula", "solicitante é o João",
 // "solicitado por Afonso", "solicitada pela Ana", "a pedido do João". Mantém as quebras de linha.
 function extrairSolicitante(texto) {
-  var PARA = '(?:e|para|pra|que|com|urgente|prioridade|tipo|precisa|quer|pediu|pedindo|no|na|em)';
+  var PARA = '(?:e|para|pra|que|com|urgente|prioridade|tipo|precisa|quer|pediu|pedindo|no|na|em|tarefas?|zpqs|z[ \\t]*p[ \\t]*q[ \\t]*s|servi[cç]os?|compras?)';
   var GATILHO = '(?:solicitantes?|solicitad[oa]s?[ \\t]+(?:por|pel[oa])|a[ \\t]+pedido[ \\t]+(?:d[oa]|pel[oa]))';
   var re = new RegExp('[,;.]?[ \\t]*\\b' + GATILHO + '\\b[ \\t]*[:\\-–]?[ \\t]*(?:(?:é|e)[ \\t]+)?(?:(?:o|a)[ \\t]+)?' +
     '([^\\s,;.!?:]+(?:[ \\t]+(?!' + PARA + '\\b)[^\\s,;.!?:]+){0,2})', 'i');
