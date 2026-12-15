@@ -93,13 +93,14 @@ label.auto input{width:20px;height:20px}
       <button class="chip" data-v="Compras">Compras</button>
       <button class="chip" data-v="ZPQS">ZPQS</button>
       <button class="chip" data-v="Tarefa">Tarefa</button>
+      <button class="chip" data-v="Adiantamento">Adiantamento</button>
     </div>
     <div class="chips" style="margin-top:8px"><button class="chip" id="urg">Urgente</button></div>
 
     <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho logo depois de terminar de falar (dá para editar antes)</label>
     <button id="enviar">Enviar para a fila</button>
     <div id="msg" role="status"></div>
-    <div class="ajuda">Vários itens: fale “10 cadeiras, 5 mesas e 1 quadro” ou cole uma lista/planilha — cada item vira uma linha com o mesmo ID.<br>Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · falar “tarefa” (no começo ou no fim) classifica como Tarefa · “urgente” marca prioridade Alta.</div>
+    <div class="ajuda">Vários itens: fale “10 cadeiras, 5 mesas e 1 quadro” ou cole uma lista/planilha — cada item vira uma linha com o mesmo ID.<br>Dicas de fala: “solicitante Fulano”, “solicitado por” ou “a pedido do/da” registra o solicitante · “ZPQS” classifica como ZPQS · falar “tarefa” (no começo ou no fim) classifica como Tarefa · “pelo adiantamento … valor 800 reais” registra a compra no adiantamento em uso · “urgente” marca prioridade Alta.</div>
   </section>
 </main>
 
@@ -259,7 +260,7 @@ function separarItens(texto) {
 // Reconhece: "solicitante Afonso", "solicitante: Ana Paula", "solicitante é o João",
 // "solicitado por Afonso", "solicitada pela Ana", "a pedido do João". Mantém as quebras de linha.
 function extrairSolicitante(texto) {
-  var PARA = '(?:e|para|pra|que|com|urgente|prioridade|tipo|precisa|quer|pediu|pedindo|no|na|em|tarefas?|zpqs|z[ \\t]*p[ \\t]*q[ \\t]*s|servi[cç]os?|compras?)';
+  var PARA = '(?:e|para|pra|que|com|urgente|prioridade|tipo|precisa|quer|pediu|pedindo|no|na|em|tarefas?|zpqs|z[ \\t]*p[ \\t]*q[ \\t]*s|servi[cç]os?|compras?|valor|pelo|adiantamentos?|reais)';
   var GATILHO = '(?:solicitantes?|solicitad[oa]s?[ \\t]+(?:por|pel[oa])|a[ \\t]+pedido[ \\t]+(?:d[oa]|pel[oa]))';
   var re = new RegExp('[,;.]?[ \\t]*\\b' + GATILHO + '\\b[ \\t]*[:\\-–]?[ \\t]*(?:(?:é|e)[ \\t]+)?(?:(?:o|a)[ \\t]+)?' +
     '([^\\s,;.!?:]+(?:[ \\t]+(?!' + PARA + '\\b)[^\\s,;.!?:]+){0,2})', 'i');
@@ -327,6 +328,8 @@ function lerItensTela(){
 }
 function analisar(){
   const txt = $('txt').value;
+  // Compra pelo adiantamento é sempre uma linha só: não mostra separação de itens
+  if (/adiantamento/i.test(txt) || estado.t === 'Adiantamento') { $('itens').style.display = 'none'; $('separar').style.display = 'none'; itensAtivos = null; return; }
   if (forcarUma) { $('itens').style.display = 'none'; itensAtivos = null; $('separar').style.display = separarItens(extrairSolicitante(txt).texto) ? 'block' : 'none'; return; }
   desenharItens(separarItens(extrairSolicitante(txt).texto));
 }
