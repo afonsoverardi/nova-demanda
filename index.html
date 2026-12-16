@@ -95,7 +95,12 @@ label.auto input{width:20px;height:20px}
       <button class="chip" data-v="Tarefa">Tarefa</button>
       <button class="chip" data-v="Adiantamento">Adiantamento</button>
     </div>
-    <div class="chips" style="margin-top:8px"><button class="chip" id="urg">Urgente</button></div>
+    <div class="lbl">Prioridade <span style="font-weight:400;text-transform:none">(nenhuma marcada = automática)</span></div>
+    <div class="chips" id="prio">
+      <button class="chip" data-v="Baixa">Baixa</button>
+      <button class="chip" data-v="Média">Média</button>
+      <button class="chip" data-v="Alta">Alta</button>
+    </div>
 
     <label class="auto"><input type="checkbox" id="autoEnvio"> Enviar sozinho logo depois de terminar de falar (dá para editar antes)</label>
     <button id="enviar">Enviar para a fila</button>
@@ -292,7 +297,14 @@ document.querySelectorAll('.chips[data-grupo]').forEach(g => {
     b.classList.add('sel'); estado[g.dataset.grupo] = b.dataset.v;
   });
 });
-$('urg').addEventListener('click', () => $('urg').classList.toggle('sel'));
+// Prioridade: clicar marca; clicar de novo desmarca (volta ao automático: Média, ou Alta se falar "urgente")
+$('prio').addEventListener('click', ev => {
+  const b = ev.target.closest('.chip'); if (!b) return;
+  const ja = b.classList.contains('sel');
+  $('prio').querySelectorAll('.chip').forEach(c => c.classList.remove('sel'));
+  if (!ja) b.classList.add('sel');
+});
+function prioridadeEscolhida(){ const b = $('prio').querySelector('.chip.sel'); return b ? b.dataset.v : ''; }
 (function origemPadrao(){
   const alvo = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'Voz/Celular' : 'Teams';
   const b = document.querySelector('.chips[data-grupo="o"] .chip[data-v="' + alvo + '"]');
@@ -404,7 +416,7 @@ async function enviar(){
   if (!token()) { mostrarConfig(true); return; }
   $('enviar').disabled = true; msg('Enviando…');
   try {
-    const params = { texto, origem: estado.o, tipo: estado.t, prioridade: $('urg').classList.contains('sel') ? 'Alta' : '' };
+    const params = { texto, origem: estado.o, tipo: estado.t, prioridade: prioridadeEscolhida() };
     if (itensAtivos && $('itens').style.display === 'block') {
       const lista = lerItensTela();
       if (lista.length >= 2) { params.itens = JSON.stringify(lista); params.titulo = $('titulo').value.trim(); }
@@ -413,7 +425,7 @@ async function enviar(){
     const r = await chamar(params);
     if (r && r.ok) {
       msg('✅ ' + r.id + ' registrada!', 'var(--verde)');
-      $('txt').value = ''; $('urg').classList.remove('sel'); forcarUma = false; desenharItens(null); $('separar').style.display = 'none';
+      $('txt').value = ''; $('prio').querySelectorAll('.chip').forEach(c => c.classList.remove('sel')); forcarUma = false; desenharItens(null); $('separar').style.display = 'none';
       dica('Toque no microfone para a próxima');
       if (navigator.vibrate) navigator.vibrate(60);
     } else {
